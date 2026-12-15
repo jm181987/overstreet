@@ -40,8 +40,9 @@ app.set("trust proxy",1);
 app.use((req,res,next)=>{res.set({"X-Content-Type-Options":"nosniff","Referrer-Policy":"strict-origin-when-cross-origin","X-Frame-Options":"DENY"});if(req.path.startsWith("/api/")||req.path.startsWith("/admin"))res.set("Cache-Control","no-store");next();});
 const configuredOrigin=(()=>{try{const u=new URL((process.env.SITE_URL||process.env.COOLIFY_URL||"").split(",")[0]);if(["http:","https:"].includes(u.protocol)&&!u.username&&!u.password)return u.origin;}catch{}return "";})();
 function origin(req){if(configuredOrigin)return configuredOrigin;const host=req.get("host")||"";return /^[a-zA-Z0-9.-]+(?::[0-9]+)?$/.test(host)?(req.secure?"https":"http")+"://"+host:"";}
-const whatsapp=/^[1-9][0-9]{6,14}$/.test(process.env.WHATSAPP_NUMBER||"")?process.env.WHATSAPP_NUMBER:"";
-app.get(["/","/index.html"],(req,res)=>res.set("Cache-Control","no-cache").type("html").send(template.replaceAll("__SITE_URL__",origin(req)).replaceAll("__WHATSAPP_NUMBER__",whatsapp)));
+const defaultWhatsapp="555599430697";
+const whatsapp=/^[1-9][0-9]{6,14}$/.test(process.env.WHATSAPP_NUMBER||"")?process.env.WHATSAPP_NUMBER:defaultWhatsapp;
+app.get(["/","/index.html"],(req,res)=>res.set("Cache-Control","no-cache").type("html").send(template.replaceAll("__SITE_URL__",origin(req)).replaceAll("__WHATSAPP_NUMBER__",whatsapp).replaceAll("https://wa.me/message/SQ7OWMPATMJVP1","https://wa.me/"+whatsapp)));
 app.get("/healthz",async(req,res)=>{try{await pool.query("SELECT 1");res.type("text").send("ok");}catch{res.status(503).send("database unavailable");}});
 const productSQL=`SELECT p.*, COALESCE((SELECT json_agg(f.id ORDER BY f.sort_order,f.id) FROM os_photos f WHERE f.product_id=p.id),'[]'::json) AS photos FROM os_products p`;
 function publicProduct(p){const images=p.photos.map(id=>"/media/"+id);if(!images.length&&p.original_image)images.push(p.original_image);return {id:p.id,name:p.name,desc:p.description,cat:p.category,price:Number(p.price),img:images[0]||"/assets/logo.jpg",images,pos:p.position,active:p.active,photoIds:p.photos,originalImage:p.original_image};}
