@@ -11,7 +11,96 @@ pool.on("error",()=>console.error("Error de conexión PostgreSQL"));
 const app=express(), root=path.resolve("site");
 const seed=JSON.parse(readFileSync("seed.json","utf8"));
 const template=readFileSync(path.join(root,"index.html"),"utf8");
+const landingSlots=[
+  {
+    "id": "logo",
+    "group": "Marca",
+    "label": "Logo de presentación y encabezado",
+    "original": "/assets/logo.jpg",
+    "alt": "Logo de OverStreet"
+  },
+  {
+    "id": "hero",
+    "group": "Portada",
+    "label": "Foto principal de la portada",
+    "original": "/assets/retro.jpg",
+    "alt": "Pareja con camisetas oversized retro de OverStreet en la calle"
+  },
+  {
+    "id": "category-shirts",
+    "group": "Categorías",
+    "label": "Camisetas",
+    "original": "/assets/lisa.jpg",
+    "alt": "Camiseta oversized lisa blanca"
+  },
+  {
+    "id": "category-hats",
+    "group": "Categorías",
+    "label": "Gorros",
+    "original": "/assets/gorro-nyc.jpg",
+    "alt": "Gorro NYC negro"
+  },
+  {
+    "id": "category-bags",
+    "group": "Categorías",
+    "label": "Bags",
+    "original": "/assets/bag-jm.jpg",
+    "alt": "Bag shoulder JM cruzada"
+  },
+  {
+    "id": "kit",
+    "group": "Promociones",
+    "label": "Foto del kit completo",
+    "original": "/assets/kit.jpg",
+    "alt": "Kit de camiseta oversized, gorro five panel y bag shoulder"
+  },
+  {
+    "id": "gallery-1",
+    "group": "Galería",
+    "label": "Foto 1",
+    "original": "/assets/galeria-retro.jpg",
+    "alt": "Camiseta oversized retro negra"
+  },
+  {
+    "id": "gallery-2",
+    "group": "Galería",
+    "label": "Foto 2",
+    "original": "/assets/galeria-salmo.jpg",
+    "alt": "Camiseta oversized cristiana Salmo 91"
+  },
+  {
+    "id": "gallery-3",
+    "group": "Galería",
+    "label": "Foto 3",
+    "original": "/assets/galeria-premium.jpg",
+    "alt": "Camiseta oversized premium estampada en la espalda"
+  },
+  {
+    "id": "gallery-4",
+    "group": "Galería",
+    "label": "Foto 4",
+    "original": "/assets/galeria-cristiana.jpg",
+    "alt": "Camiseta oversized cristiana negra"
+  },
+  {
+    "id": "gallery-5",
+    "group": "Galería",
+    "label": "Foto 5",
+    "original": "/assets/galeria-kit.jpg",
+    "alt": "Kit de camiseta, gorro y bag shoulder"
+  },
+  {
+    "id": "gallery-6",
+    "group": "Galería",
+    "label": "Foto 6",
+    "original": "/assets/bag-brooklyn.jpg",
+    "alt": "Look completo con bag shoulder Brooklyn y gorro NYC"
+  }
+];
+const landingById=new Map(landingSlots.map(slot=>[slot.id,slot]));
+const landingPositions=new Set(["original","center","top","bottom","left","right"]);
 const json=express.json({limit:"35mb"});
+const landingJSON=express.json({limit:"8mb"});
 const small=express.json({limit:"16kb"});
 const hash=t=>createHash("sha256").update(t).digest("hex");
 const makePassword=p=>{const salt=randomBytes(16).toString("hex");return salt+":"+scryptSync(p,salt,64).toString("hex");};
@@ -28,7 +117,11 @@ async function init(){await tx(async c=>{
  CREATE TABLE IF NOT EXISTS os_settings(key text PRIMARY KEY,value text NOT NULL);
  CREATE TABLE IF NOT EXISTS os_admins(email text PRIMARY KEY,password_hash text NOT NULL);
  CREATE TABLE IF NOT EXISTS os_sessions(token_hash text PRIMARY KEY,email text NOT NULL REFERENCES os_admins(email) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
- CREATE INDEX IF NOT EXISTS os_sessions_expiry_idx ON os_sessions(expires_at);`);
+ CREATE INDEX IF NOT EXISTS os_sessions_expiry_idx ON os_sessions(expires_at);
+ CREATE TABLE IF NOT EXISTS os_landing_photos (
+ slot text PRIMARY KEY, version uuid NOT NULL UNIQUE, mime text NOT NULL, bytes bytea NOT NULL,
+ alt_text text NOT NULL DEFAULT '', position text NOT NULL DEFAULT 'original', updated_at timestamptz NOT NULL DEFAULT now()
+ );`);
  const marker=await c.query("SELECT 1 FROM os_settings WHERE key='catalog_seed_v1'");
  if(!marker.rowCount){for(const [i,p] of seed.entries())await c.query("INSERT INTO os_products(id,name,description,category,price,original_image,position,sort_order) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO NOTHING",[p.id,p.name,p.desc,p.cat,p.price,p.img,p.pos,i]);await c.query("INSERT INTO os_settings VALUES('catalog_seed_v1','done')");}
  const exists=await c.query("SELECT 1 FROM os_admins LIMIT 1");
@@ -42,7 +135,29 @@ const configuredOrigin=(()=>{try{const u=new URL((process.env.SITE_URL||process.
 function origin(req){if(configuredOrigin)return configuredOrigin;const host=req.get("host")||"";return /^[a-zA-Z0-9.-]+(?::[0-9]+)?$/.test(host)?(req.secure?"https":"http")+"://"+host:"";}
 const defaultWhatsapp="555599430697";
 const whatsapp=/^[1-9][0-9]{6,14}$/.test(process.env.WHATSAPP_NUMBER||"")?process.env.WHATSAPP_NUMBER:defaultWhatsapp;
-app.get(["/","/index.html"],(req,res)=>res.set("Cache-Control","no-cache").type("html").send(template.replaceAll("__SITE_URL__",origin(req)).replaceAll("__WHATSAPP_NUMBER__",whatsapp).replaceAll("https://wa.me/message/SQ7OWMPATMJVP1","https://wa.me/"+whatsapp)));
+function htmlEscape(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);}
+function landingURL(row){return "/landing-media/"+row.slot+"/"+row.version;}
+async function landingRows(){return (await pool.query("SELECT slot,version,alt_text,position,updated_at FROM os_landing_photos")).rows;}
+function renderLanding(source,rows){
+ const byId=new Map(rows.map(row=>[row.slot,row]));
+ return source.replace(/<img data-landing="([a-z0-9-]+)" src="[^"]+" alt="([^"]*)"([^>]*)>/g,(tag,id,alt,rest)=>{
+  const row=byId.get(id);if(!row||!landingById.has(id))return tag;
+  const altText=alt===""?"":htmlEscape(row.alt_text||landingById.get(id).alt);
+  const style=landingPositions.has(row.position)&&row.position!=="original"?' style="object-position:'+row.position+'"':"";
+  return '<img data-landing="'+id+'" src="'+landingURL(row)+'" alt="'+altText+'"'+style+rest+'>';
+ });
+}
+app.get(["/","/index.html"],async(req,res)=>{
+ let rows=[];
+ try{rows=await landingRows();}catch(e){console.error("No se pudieron cargar las fotos de la landing:",e.code||e.name);}
+ const page=renderLanding(template,rows).replaceAll("__SITE_URL__",origin(req)).replaceAll("__WHATSAPP_NUMBER__",whatsapp).replaceAll("https://wa.me/message/SQ7OWMPATMJVP1","https://wa.me/"+whatsapp);
+ res.set("Cache-Control","no-cache").type("html").send(page);
+});
+app.get("/landing-media/:slot/:version",async(req,res)=>{
+ if(!landingById.has(req.params.slot)||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.version))return res.sendStatus(404);
+ const r=await pool.query("SELECT mime,bytes FROM os_landing_photos WHERE slot=$1 AND version=$2",[req.params.slot,req.params.version]);if(!r.rowCount)return res.sendStatus(404);
+ res.set({"Content-Type":r.rows[0].mime,"Cache-Control":"public, max-age=86400, immutable","Content-Security-Policy":"default-src 'none'"}).send(r.rows[0].bytes);
+});
 app.get("/healthz",async(req,res)=>{try{await pool.query("SELECT 1");res.type("text").send("ok");}catch{res.status(503).send("database unavailable");}});
 const productSQL=`SELECT p.*, COALESCE((SELECT json_agg(f.id ORDER BY f.sort_order,f.id) FROM os_photos f WHERE f.product_id=p.id),'[]'::json) AS photos FROM os_products p`;
 function publicProduct(p){const images=p.photos.map(id=>"/media/"+id);if(!images.length&&p.original_image)images.push(p.original_image);return {id:p.id,name:p.name,desc:p.description,cat:p.category,price:Number(p.price),img:images[0]||"/assets/logo.jpg",images,pos:p.position,active:p.active,photoIds:p.photos,originalImage:p.original_image};}
@@ -61,6 +176,21 @@ app.post("/api/admin/logout",csrf,auth,async(req,res)=>{await pool.query("DELETE
 app.post("/api/admin/password",csrf,auth,small,async(req,res)=>{const current=String(req.body?.current||""),next=String(req.body?.next||"");if(current.length>256||next.length<12||next.length>256)throw bad("La nueva contraseña debe tener entre 12 y 256 caracteres");await tx(async c=>{const r=await c.query("SELECT password_hash FROM os_admins WHERE email=$1 FOR UPDATE",[req.admin]);if(!matches(current,r.rows[0].password_hash))throw bad("Contraseña actual incorrecta");await c.query("UPDATE os_admins SET password_hash=$1 WHERE email=$2",[makePassword(next),req.admin]);await c.query("DELETE FROM os_sessions WHERE email=$1 AND token_hash<>$2",[req.admin,req.sessionHash]);});res.json({ok:true});});
 app.get("/api/admin/products",auth,async(req,res)=>{const r=await pool.query(productSQL+" ORDER BY p.sort_order,p.created_at,p.id");res.json(r.rows.map(publicProduct));});
 function parsePhoto(value){const m=typeof value==="string"&&value.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);if(!m)throw bad("Solo se admiten imágenes JPEG, PNG o WebP");const bytes=Buffer.from(m[2],"base64");if(!bytes.length||bytes.length>5*1024*1024)throw bad("Cada foto debe pesar como máximo 5 MB");const mime=m[1];const valid=mime==="image/jpeg"?bytes[0]===255&&bytes[1]===216&&bytes[2]===255:mime==="image/png"?bytes.subarray(0,8).equals(Buffer.from("89504e470d0a1a0a","hex")):bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP";if(!valid)throw bad("Archivo de imagen inválido");return {mime,bytes};}
+app.get("/api/admin/landing",auth,async(req,res)=>{
+ const byId=new Map((await landingRows()).map(row=>[row.slot,row]));
+ res.json(landingSlots.map(slot=>{const row=byId.get(slot.id);return {...slot,src:row?landingURL(row):slot.original,custom:!!row,alt:row?.alt_text||slot.alt,position:row?.position||"original",updatedAt:row?.updated_at||null};}));
+});
+app.put("/api/admin/landing/:slot",csrf,auth,landingJSON,async(req,res)=>{
+ const slot=landingById.get(req.params.slot);if(!slot)throw bad("Sección de imagen inexistente",404);
+ const f=parsePhoto(req.body?.photo),alt=String(req.body?.alt||"").trim(),position=String(req.body?.position||"original");
+ if(alt.length>200||!landingPositions.has(position))throw bad("Revisa el texto alternativo o el encuadre");
+ await pool.query("INSERT INTO os_landing_photos(slot,version,mime,bytes,alt_text,position) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(slot) DO UPDATE SET version=EXCLUDED.version,mime=EXCLUDED.mime,bytes=EXCLUDED.bytes,alt_text=EXCLUDED.alt_text,position=EXCLUDED.position,updated_at=now()",[slot.id,randomUUID(),f.mime,f.bytes,alt||slot.alt,position]);
+ res.json({ok:true});
+});
+app.delete("/api/admin/landing/:slot",csrf,auth,async(req,res)=>{
+ if(!landingById.has(req.params.slot))throw bad("Sección de imagen inexistente",404);
+ await pool.query("DELETE FROM os_landing_photos WHERE slot=$1",[req.params.slot]);res.json({ok:true});
+});
 function validate(body){const b=body||{},name=String(b.name||"").trim(),description=String(b.desc||"").trim(),category=b.cat,price=Number(b.price);if(!name||name.length>150||description.length>3000||!["camisetas","gorros","bags"].includes(category)||b.price===""||b.price==null||!Number.isFinite(price)||price<0||price>99999999||Math.abs(price*100-Math.round(price*100))>0.00001)throw bad("Revisa nombre, categoría, descripción y precio");const keep=Array.isArray(b.keepPhotos)?b.keepPhotos:[],uploads=Array.isArray(b.uploads)?b.uploads:[];if(keep.length+uploads.length>4||new Set(keep).size!==keep.length||keep.some(id=>typeof id!=="string"||!/^[0-9a-f-]{36}$/i.test(id)))throw bad("Máximo cuatro fotos por producto");return {name,description,category,price,active:b.active===true,keep,uploads:uploads.map(parsePhoto),keepOriginal:b.keepOriginal===true};}
 async function saveProduct(req,res){const v=validate(req.body),isNew=req.method==="POST",id=isNew?randomUUID():req.params.id;if(!/^[a-zA-Z0-9-]{1,80}$/.test(id))throw bad("Producto inválido");
  const p=await tx(async c=>{let current;if(isNew){if(v.keep.length)throw bad("Fotos no válidas");await c.query("INSERT INTO os_products(id,name,description,category,price,active) VALUES($1,$2,$3,$4,$5,$6)",[id,v.name,v.description,v.category,v.price,v.active]);}
