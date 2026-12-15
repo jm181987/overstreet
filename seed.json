@@ -1,0 +1,83 @@
+[
+  {
+    "id": "retro",
+    "cat": "camisetas",
+    "name": "Camiseta Oversized Retro",
+    "desc": "Edición limitada. Algodón premium, corte oversized bien street.",
+    "price": 790,
+    "img": "/assets/retro.jpg",
+    "pos": "center 20%"
+  },
+  {
+    "id": "lisa",
+    "cat": "camisetas",
+    "name": "Camiseta Oversized Lisa",
+    "desc": "Lisa y versátil, de algodón premium para todos los días.",
+    "price": 790,
+    "img": "/assets/lisa.jpg",
+    "pos": "center 18%"
+  },
+  {
+    "id": "cristiana",
+    "cat": "camisetas",
+    "name": "Camiseta Oversized Cristiana",
+    "desc": "Estampas con mensaje, en corte oversized premium.",
+    "price": 790,
+    "img": "/assets/cristiana.jpg",
+    "pos": "center 15%"
+  },
+  {
+    "id": "premium",
+    "cat": "camisetas",
+    "name": "Camiseta Oversized Premium",
+    "desc": "La clásica de la casa: algodón premium y caída oversized.",
+    "price": 790,
+    "img": "/assets/premium.jpg",
+    "pos": "center 30%"
+  },
+  {
+    "id": "gorro-jm",
+    "cat": "gorros",
+    "name": "Gorro Five Panel JM",
+    "desc": "Five panel de alta calidad, blanco y negro.",
+    "price": 590,
+    "img": "/assets/gorro-jm.jpg",
+    "pos": "center 42%"
+  },
+  {
+    "id": "gorro-nyc",
+    "cat": "gorros",
+    "name": "Gorro NYC",
+    "desc": "NYC bordado, el clásico que combina con todo.",
+    "price": 590,
+    "img": "/assets/gorro-nyc.jpg",
+    "pos": "center 55%"
+  },
+  {
+    "id": "gorro-jm2",
+    "cat": "gorros",
+    "name": "Gorro Five Panel JM — otro color",
+    "desc": "Otra combinación de color del five panel JM.",
+    "price": 590,
+    "img": "/assets/gorro-jm2.jpg",
+    "pos": "center 42%"
+  },
+  {
+    "id": "bag-brooklyn",
+    "cat": "bags",
+    "name": "Bag Shoulder Brooklyn",
+    "desc": "Shoulder bag Brooklyn, práctica y con mucho estilo.",
+    "price": 690,
+    "img": "/assets/bag-brooklyn.jpg",
+    "pos": "38% 62%"
+  },
+  {
+    "id": "bag-jm",
+    "cat": "bags",
+    "name": "Bag Shoulder JM",
+    "desc": "Shoulder bag JM para llevar lo justo, cruzada.",
+    "price": 690,
+    "img": "/assets/bag-jm.jpg",
+    "pos": "center 38%"
+  }
+]

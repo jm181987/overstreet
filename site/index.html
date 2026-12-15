@@ -326,7 +326,7 @@ footer a{min-height:48px;display:inline-flex;align-items:center;padding:10px 8px
       </div>
       <div class="hero-photo">
         <img src="/assets/retro.jpg" alt="Pareja con camisetas oversized retro de OverStreet en la calle">
-        <div class="hero-badge"><b>Camiseta Oversized Retro</b><span>Edición limitada · <span class="price">$790</span> precio de referencia</span></div>
+        <div class="hero-badge"><b>Camiseta Oversized Retro</b><span>Edición limitada · Ver precios en la tienda</span></div>
       </div>
     </div>
     <div class="marquee" aria-hidden="true"><div>Oversized Premium ✦ Gorros ✦ Bags ✦ Rivera / Livramento ✦ Envíos Uruguay y Brasil ✦ Oversized Premium ✦ Gorros ✦ Bags ✦ Rivera / Livramento ✦ Envíos Uruguay y Brasil ✦&nbsp;</div></div>
@@ -357,7 +357,7 @@ footer a{min-height:48px;display:inline-flex;align-items:center;padding:10px 8px
         <button class="filter" type="button" data-filter="gorros" aria-pressed="false">Gorros</button>
         <button class="filter" type="button" data-filter="bags" aria-pressed="false">Bags</button>
       </div>
-      <p class="ref-note">Precios de referencia para armar el pedido: en camisetas, $790. El precio final de cada pieza y la disponibilidad se confirman por WhatsApp antes de pagar.</p>
+      <p class="ref-note">Precios de referencia para armar el pedido. El precio final de cada pieza y la disponibilidad se confirman por WhatsApp antes de pagar.</p>
       <div class="grid" id="product-grid"></div>
     </div>
   </section>
@@ -452,31 +452,31 @@ footer a{min-height:48px;display:inline-flex;align-items:center;padding:10px 8px
 /* ===== Lista única de productos (reemplazable) — precios de referencia ===== */
 var WHATSAPP = "https://wa.me/message/SQ7OWMPATMJVP1";
 var WHATSAPP_NUMBER = "__WHATSAPP_NUMBER__";
-var PRODUCTS = [
-  {id:"retro",      cat:"camisetas", name:"Camiseta Oversized Retro",        desc:"Edición limitada. Algodón premium, corte oversized bien street.", price:790, img:"/assets/retro.jpg",       pos:"center 20%"},
-  {id:"lisa",       cat:"camisetas", name:"Camiseta Oversized Lisa",         desc:"Lisa y versátil, de algodón premium para todos los días.",        price:790, img:"/assets/lisa.jpg",          pos:"center 18%"},
-  {id:"cristiana",  cat:"camisetas", name:"Camiseta Oversized Cristiana",    desc:"Estampas con mensaje, en corte oversized premium.",               price:790, img:"/assets/cristiana.jpg",   pos:"center 15%"},
-  {id:"premium",    cat:"camisetas", name:"Camiseta Oversized Premium",      desc:"La clásica de la casa: algodón premium y caída oversized.",       price:790, img:"/assets/premium.jpg",pos:"center 30%"},
-  {id:"gorro-jm",   cat:"gorros",    name:"Gorro Five Panel JM",             desc:"Five panel de alta calidad, blanco y negro.",                     price:590, img:"/assets/gorro-jm.jpg",    pos:"center 42%"},
-  {id:"gorro-nyc",  cat:"gorros",    name:"Gorro NYC",                       desc:"NYC bordado, el clásico que combina con todo.",                   price:590, img:"/assets/gorro-nyc.jpg",   pos:"center 55%"},
-  {id:"gorro-jm2",  cat:"gorros",    name:"Gorro Five Panel JM — otro color",desc:"Otra combinación de color del five panel JM.",                    price:590, img:"/assets/gorro-jm2.jpg",    pos:"center 42%"},
-  {id:"bag-brooklyn",cat:"bags",     name:"Bag Shoulder Brooklyn",           desc:"Shoulder bag Brooklyn, práctica y con mucho estilo.",             price:690, img:"/assets/bag-brooklyn.jpg",  pos:"38% 62%"},
-  {id:"bag-jm",     cat:"bags",      name:"Bag Shoulder JM",                 desc:"Shoulder bag JM para llevar lo justo, cruzada.",                  price:690, img:"/assets/bag-jm.jpg",        pos:"center 38%"}
-];
+var PRODUCTS = [];
+var activeFilter = "todos";
+var catalogReady = false;
 var CAT_LABEL = {camisetas:"Camisetas", gorros:"Gorros", bags:"Bags"};
 var cart = {}; /* id -> cantidad */
 var grid = document.getElementById("product-grid");
 
-function money(n){ return "$" + n.toLocaleString("es-UY"); }
+function money(n){ return "$" + n.toLocaleString("es-UY",{minimumFractionDigits:0,maximumFractionDigits:2}); }
+function esc(value){ return String(value).replace(/[&<>"']/g,function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];}); }
 function renderProducts(filter){
+  activeFilter=filter;
   grid.innerHTML = "";
+  if(!catalogReady){ grid.textContent="Cargando catálogo…"; return; }
+  if(!PRODUCTS.some(function(p){return filter==="todos"||p.cat===filter;})){grid.textContent="No hay productos disponibles en esta categoría.";return;}
   PRODUCTS.filter(function(p){ return filter==="todos" || p.cat===filter; }).forEach(function(p){
     var card = document.createElement("article"); card.className="card";
     card.innerHTML =
-      '<div class="ph"><img src="'+p.img+'" alt="'+p.name+'" loading="lazy" style="object-position:'+p.pos+'"></div>'+
-      '<div class="body"><span class="tag">'+CAT_LABEL[p.cat]+'</span><h3>'+p.name+'</h3><p>'+p.desc+'</p>'+
+      '<div class="ph"><img src="'+esc(p.img)+'" alt="'+esc(p.name)+'" loading="lazy" style="object-position:'+esc(p.pos)+'"></div>'+
+      '<div class="body"><span class="tag">'+esc(CAT_LABEL[p.cat])+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p>'+
       '<div class="price-row"><span class="price">'+money(p.price)+' <small>precio de referencia</small></span></div>'+
-      '<button class="add" type="button" data-add="'+p.id+'">Agregar al carrito</button></div>';
+      '<button class="add" type="button" data-add="'+esc(p.id)+'">Agregar al carrito</button></div>';
+    if(p.images && p.images.length>1){
+      var gallery=document.createElement("div");gallery.style.cssText="display:flex;gap:8px;padding:10px;overflow:auto";
+      p.images.forEach(function(src,i){var button=document.createElement("button");button.type="button";button.setAttribute("aria-label","Ver foto "+(i+1));button.style.cssText="border:1px solid #888;border-radius:6px;padding:2px;background:none;flex:none";var thumb=document.createElement("img");thumb.src=src;thumb.alt="";thumb.loading="lazy";thumb.style.cssText="width:46px;height:46px;object-fit:cover;border-radius:4px";button.appendChild(thumb);button.addEventListener("click",function(){card.querySelector(".ph img").src=src;});gallery.appendChild(button);});card.insertBefore(gallery,card.querySelector(".body"));
+    }
     grid.appendChild(card);
   });
 }
@@ -518,7 +518,7 @@ function renderCart(){
   Object.keys(cart).forEach(function(id){
     var p=PRODUCTS.find(function(x){return x.id===id;});
     var row=document.createElement("div"); row.className="line-item";
-    row.innerHTML='<img src="'+p.img+'" alt="" style="object-position:'+p.pos+'"><div><h3>'+p.name+'</h3>'+
+    row.innerHTML='<img src="'+esc(p.img)+'" alt="" style="object-position:'+esc(p.pos)+'"><div><h3>'+esc(p.name)+'</h3>'+
       '<div class="lp">'+money(p.price)+' c/u · referencia</div>'+
       '<div class="qty"><button type="button" data-dec="'+id+'" aria-label="Quitar uno">−</button><b>'+cart[id]+'</b>'+
       '<button type="button" data-inc="'+id+'" aria-label="Agregar uno">+</button>'+
@@ -570,6 +570,7 @@ intro.addEventListener("click", function(e){ if(e.target===intro) hideIntro(); }
 setTimeout(hideIntro, 2600);
 
 renderProducts("todos"); renderCart();
+fetch("/api/products",{cache:"no-store"}).then(function(r){if(!r.ok)throw Error("catalog");return r.json();}).then(function(products){PRODUCTS=products;catalogReady=true;renderProducts(activeFilter);}).catch(function(){grid.textContent="No pudimos cargar los productos. Recargá la página para reintentar.";});
 </script>
 </body>
 </html>
