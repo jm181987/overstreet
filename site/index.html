@@ -451,6 +451,7 @@ footer a{min-height:48px;display:inline-flex;align-items:center;padding:10px 8px
 <script>
 /* ===== Lista única de productos (reemplazable) — precios de referencia ===== */
 var WHATSAPP = "https://wa.me/message/SQ7OWMPATMJVP1";
+var WHATSAPP_NUMBER = "__WHATSAPP_NUMBER__";
 var PRODUCTS = [
   {id:"retro",      cat:"camisetas", name:"Camiseta Oversized Retro",        desc:"Edición limitada. Algodón premium, corte oversized bien street.", price:790, img:"/assets/retro.jpg",       pos:"center 20%"},
   {id:"lisa",       cat:"camisetas", name:"Camiseta Oversized Lisa",         desc:"Lisa y versátil, de algodón premium para todos los días.",        price:790, img:"/assets/lisa.jpg",          pos:"center 18%"},
@@ -494,12 +495,22 @@ function toast(msg){
 function cartCount(){ return Object.values(cart).reduce(function(a,b){return a+b;},0); }
 function cartTotal(){ return Object.keys(cart).reduce(function(sum,id){ var p=PRODUCTS.find(function(x){return x.id===id;}); return sum + p.price*cart[id]; },0); }
 function orderText(){
-  var lines=["Hola OverStreet, quiero hacer este pedido:",""];
-  Object.keys(cart).forEach(function(id){ var p=PRODUCTS.find(function(x){return x.id===id;}); lines.push("• "+cart[id]+" x "+p.name+" — "+money(p.price*cart[id])+" (referencia)"); });
-  lines.push("", "Total de referencia: "+money(cartTotal()), "¿Me confirman disponibilidad, talle y precio final? ¡Gracias!");
+  var lines=["¡Hola OverStreet! Quiero hacer este pedido:",""];
+  Object.keys(cart).forEach(function(id){
+    var p=PRODUCTS.find(function(x){return x.id===id;});
+    var qty=cart[id];
+    lines.push("*"+p.name+"*", "Cantidad: "+qty, "Precio unitario: "+money(p.price), "Subtotal: "+money(p.price*qty), "");
+  });
+  lines.push("*Cantidad total: "+cartCount()+"*", "*Total de referencia: "+money(cartTotal())+"*", "", "¿Me confirman disponibilidad, talle y precio final? ¡Gracias!");
   return lines.join("\n");
 }
+function checkoutUrl(){
+  return /^[1-9][0-9]{6,14}$/.test(WHATSAPP_NUMBER)
+    ? "https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(orderText())
+    : WHATSAPP;
+}
 function renderCart(){
+  document.getElementById("checkout").href = checkoutUrl();
   document.getElementById("cart-count").textContent = cartCount();
   document.getElementById("cart-total").textContent = money(cartTotal());
   var box=document.getElementById("cart-items"); box.innerHTML="";
@@ -536,9 +547,14 @@ document.addEventListener("keydown", function(e){ if(e.key==="Escape"){ closeCar
 
 document.getElementById("checkout").addEventListener("click", function(e){
   if(!cartCount()){ e.preventDefault(); toast("Agregá al menos un producto al carrito"); return; }
-  /* El enlace wa.me/message no admite texto precargado: copiamos el detalle para pegarlo en el chat */
-  if(navigator.clipboard) navigator.clipboard.writeText(orderText()).catch(function(){});
-  toast("Detalle copiado: pegalo en el chat de WhatsApp");
+  this.href = checkoutUrl();
+  if (/^[1-9][0-9]{6,14}$/.test(WHATSAPP_NUMBER)) return;
+  /* Sin número configurado, se conserva el enlace corto y se ofrece el detalle para pegar. */
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(orderText()).then(function(){
+      toast("Pedido copiado: pegalo en el chat de WhatsApp");
+    },function(){ toast("Usá Copiar detalle del pedido para pegarlo en WhatsApp"); });
+  } else { toast("Copiá el detalle del pedido antes de enviarlo"); }
 });
 document.getElementById("copy-order").addEventListener("click", function(){
   if(!cartCount()){ toast("Agregá al menos un producto al carrito"); return; }
